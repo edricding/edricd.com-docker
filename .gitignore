@@ -128,3 +128,7 @@ storage/
 *.7z
 *.tar
 *.gz
+
+repo/nginx/certbot/conf/
+*.pem
+*.key

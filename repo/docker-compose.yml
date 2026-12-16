@@ -19,6 +19,7 @@ services:
       RECAPTCHA_SECRET_KEY: ${RECAPTCHA_SECRET_KEY:-}
       LOGIN_RECAPTCHA_REQUIRED: ${LOGIN_RECAPTCHA_REQUIRED:-0}
       # DB settings reserved for backend integration
+      SESSION_SECRET_KEY: ${SESSION_SECRET_KEY}
       DB_HOST: ${DB_HOST:-mysql}
       DB_PORT: ${DB_PORT:-3306}
       DB_NAME: ${DB_NAME:-edricd}
@@ -43,9 +44,9 @@ services:
       MYSQL_USER: ${DB_USER:-edricd}
       MYSQL_PASSWORD: ${DB_PASSWORD:-change_me_db_password}
       TZ: ${TZ:-Asia/Shanghai}
-    ports:
-      - "3306:3306"
+    command: ["--innodb-buffer-pool-size=96M", "--max-connections=20", "--performance-schema=OFF"]
     volumes:
+      - ./admin/data/edricd.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - mysql_data:/var/lib/mysql
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
@@ -63,8 +64,7 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-      site2:
-        condition: service_started
+
     ports:
       - "80:80"
       - "443:443"
@@ -78,16 +78,8 @@ services:
       - web
     command: /bin/sh -c "while :; do sleep 6h; nginx -s reload; done & nginx -g 'daemon off;'"
 
-  site2:
-    image: nginx:alpine
-    container_name: edricd-wagaga-site
-    restart: unless-stopped
-    volumes:
-      - ./wagaga:/usr/share/nginx/html:ro
-    networks:
-      - web
-
   certbot:
+    profiles: [manual]
     image: certbot/certbot
     container_name: edricd-certbot
     restart: unless-stopped

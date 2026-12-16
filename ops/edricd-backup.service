@@ -1,0 +1,12 @@
+[Unit]
+Description=Edricd monthly MySQL backup to private GCS
+Wants=network-online.target
+After=docker.service network-online.target
+StartLimitIntervalSec=8h
+StartLimitBurst=5
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/edricd-backup
+Restart=on-failure
+RestartSec=30min
+TimeoutStartSec=20min

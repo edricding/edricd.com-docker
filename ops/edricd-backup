@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+exec 9>/run/edricd-backup.lock
+flock -n 9 || exit 1
+cd /opt/edricd
+dir=$(mktemp -d)
+trap 'rm -f "$dir/dump.gz"; rmdir "$dir"' EXIT
+f="$dir/dump.gz"
+docker compose exec -T mysql sh -ec 'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; exec mysqldump -uroot --single-transaction --quick --no-tablespaces --events --routines --triggers --hex-blob --set-gtid-purged=OFF "$MYSQL_DATABASE"' | gzip -6 >"$f"
+gzip -t "$f"
+zgrep -q '^-- Dump completed' "$f"
+zgrep -q '^CREATE TABLE' "$f"
+if [[ "${1:-}" == --verify ]]; then
+ docker compose exec -T mysql sh -ec 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "CREATE DATABASE edricd_restore_check_1216"'
+ gzip -dc "$f" | docker compose exec -T mysql sh -ec 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot edricd_restore_check_1216'
+ docker compose exec -T mysql sh -ec 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "SHOW TABLES FROM edricd_restore_check_1216; DROP DATABASE edricd_restore_check_1216"'
+fi
+python3 - "$f" <<'PY'
+import urllib.request as u,hashlib,base64,json,sys,datetime
+data=open(sys.argv[1],'rb').read()
+md5=base64.b64encode(hashlib.md5(data).digest()).decode()
+token=json.load(u.urlopen(u.Request('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token',headers={'Metadata-Flavor':'Google'}),timeout=10))['access_token']
+name=datetime.datetime.now(datetime.timezone.utc).strftime('edricd-%Y%m%dT%H%M%SZ.sql.gz')
+url='https://storage.googleapis.com/upload/storage/v1/b/edricd-mysql-485006-private/o?uploadType=media&ifGenerationMatch=0&name='+name
+r=json.load(u.urlopen(u.Request(url,data=data,headers={'Authorization':'Bearer '+token,'Content-Type':'application/gzip','Content-MD5':md5}),timeout=180))
+if r['md5Hash']!=md5 or int(r['size'])!=len(data): raise RuntimeError('Checksum mismatch')
+print(name,len(data),hashlib.sha256(data).hexdigest())
+PY
