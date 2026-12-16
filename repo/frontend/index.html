@@ -13,6 +13,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 
+<link rel="preload" as="image" href="https://static.edricd.com/images/logo/logo.gif">
 <title>Edric Ding | Welcome</title>
 
 <link rel="shortcut icon" href="https://static.edricd.com/images/favico.ico">
@@ -32,6 +33,67 @@
 </head>
 
 <body>
+<style>
+#entry-screen {
+    position: fixed; inset: 0; z-index: 2147483647;
+    display: grid; place-items: center; isolation: isolate;
+}
+#entry-screen::before {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: white; transition: opacity 260ms ease;
+}
+#entry-screen.reveal::before { opacity: 0; }
+#entry-screen img { display: block; width: min(62vw, 320px); height: auto; }
+html.entering :is(.logo,.menu_logo) img { visibility: hidden; }
+</style>
+<script>
+(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate) return;
+    const screen = document.createElement('div');
+    screen.id = 'entry-screen';
+    screen.setAttribute('aria-hidden', 'true');
+    const logo = new Image();
+    logo.alt = '';
+    screen.append(logo);
+    const root = document.documentElement;
+    function finish() {
+        root.classList.remove('entering');
+        screen.remove();
+        clearTimeout(limit);
+        removeEventListener('resize', finish);
+        removeEventListener('pagehide', finish);
+    }
+    const limit = setTimeout(finish, 6000);
+    addEventListener('pagehide', finish);
+    logo.onerror = finish;
+    logo.src = 'https://static.edricd.com/images/logo/logo.gif';
+    root.classList.add('entering');
+    document.body.append(screen);
+    addEventListener('load', () => requestAnimationFrame(async () => {
+        if (!screen.isConnected) return;
+        try {
+            const candidates = document.querySelectorAll('.logo img, .menu_logo img');
+            const target = Array.from(candidates, el => el.getBoundingClientRect())
+                .find(r => r.width && r.height && r.right > 0 && r.left < innerWidth &&
+                           r.bottom > 0 && r.top < innerHeight);
+            const from = logo.getBoundingClientRect();
+            if (!target || !from.width || !from.height) return;
+            addEventListener('resize', finish, {once: true});
+            const dx = target.left - from.left + (target.width - from.width) / 2;
+            const dy = target.top - from.top + (target.height - from.height) / 2;
+            await logo.animate([
+                {transform: 'none'},
+                {transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + target.width / from.width + ')'}
+            ], {duration: 720, easing: 'cubic-bezier(.65,0,.2,1)', fill: 'forwards'}).finished;
+            root.classList.remove('entering');
+            screen.classList.add('reveal');
+            await logo.animate([{opacity: 1}, {opacity: 0}], {duration: 260}).finished;
+        } finally {
+            finish();
+        }
+    }), {once: true});
+})();
+</script>
 
 
 <!-- Wrapper All -->
@@ -265,19 +327,19 @@
 							<span class="line bottom_hover"></span>
 							<span class="line top"></span>
 							<span class="line bottom"></span>
-							<a data-lang="EN" href="/files/resume/Resume-DZH-EN.pdf" download="">
+							<a data-lang="EN" href="/files/resume/Resume-DZH-EN.pdf" target="_blank" rel="noopener">
 								<span class="icon">
 									<img src="https://static.edricd.com/images/svg/inbox.svg" alt="" class="fn__svg">
 									<img src="https://static.edricd.com/images/svg/arrow.svg" alt="" class="fn__svg arrow">
 								</span>
-								<span data-lang="EN">Download Resume</span>
+								<span data-lang="EN">View Resume</span>
 							</a>
-							<a data-lang="CN" href="https://static.edricd.com/images/profile/Resume-CN.pdf" download="">
+							<a data-lang="CN" href="/files/resume/Resume-DZH-EN.pdf" target="_blank" rel="noopener">
 								<span class="icon">
 									<img src="https://static.edricd.com/images/svg/inbox.svg" alt="" class="fn__svg">
 									<img src="https://static.edricd.com/images/svg/arrow.svg" alt="" class="fn__svg arrow">
 								</span>
-								<span data-lang="CN" class="font_CN_title">下载简历</span>
+								<span data-lang="CN" class="font_CN_title">查看英文简历</span>
 							</a>
 						</div>
 					</div>

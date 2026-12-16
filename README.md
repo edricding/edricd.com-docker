@@ -66,3 +66,5 @@ journalctl -u edricd-backup.service
 每次完成修改后提交并推送 GitHub main，核对远端提交。推送本身不会更新服务器。发布前保存旧文件，前端通过目录挂载直接生效。修改 Nginx 后执行 docker compose exec nginx nginx -t，成功后执行 docker compose exec nginx nginx -s reload。失败时恢复旧文件再检查。修改 .env 后用 docker compose up -d --force-recreate backend 应用。
 
 检查首页、www、dashboard.edricd.com/login、static.edricd.com/images/logo/logo.gif 和 https://edricd.com/api/health。检查简历返回 application/pdf。留言需在浏览器完成人机验证，提交后核对收件箱。排查时查看 docker compose logs --tail 100 backend，避免把日志中的个人信息或密钥提交到仓库。部署完撤销临时 SSH 公钥并清理本机私钥。
+
+中英文按钮目前都在新标签页预览 bucket-edricd/files/resume/Resume-DZH-EN.pdf。替换英文版时覆盖同名对象即可。新增中文版时在 site.conf 增加相应的 inline 路由，只修改首页 CN 链接和文字。加载层复用 images/logo/logo.gif，最多停留 6 秒。
